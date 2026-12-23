@@ -1,12 +1,13 @@
 # Verbi glasses
 
-Firmware for the LILYGO T-Glass V2 (ESP32-S3) that streams the microphone to [Verbi](https://verbi.services)
-and shows live captions and sound events on the prism.
+A prototype of glasses that translate what the wearer hears, in real time. Built on the LILYGO T-Glass V2
+(ESP32-S3), using the [Verbi](https://verbi.services) speech recognition service.
+
+The glasses stream their microphone to Verbi over Wi-Fi and show the words on the prism a moment later:
+translated into English, Russian or French, or just as they were spoken.
 
 The same firmware has a second build for a bare ESP32-S3 board with a microphone wired to it: no glasses, no
 screen, the captions on the serial port. See [A bare ESP32-S3 board](#a-bare-esp32-s3-board-with-a-microphone).
-
-<!-- Description, photos and the story of the build: to be written by the author. -->
 
 ## What you need
 
