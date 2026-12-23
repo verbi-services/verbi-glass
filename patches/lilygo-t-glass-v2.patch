@@ -1,0 +1,36 @@
+# Our changes to LilyGO's T-GlassV2 board support (https://github.com/Xinyuan-LilyGO/T-GlassV2).
+# Applies to upstream commit 35a3dca16b0908a7ae91c9ceaedc9a0200feea63. Restore a fresh clone with:
+#   git clone https://github.com/Xinyuan-LilyGO/T-GlassV2.git lilygo-t-glass-v2
+#   git -C lilygo-t-glass-v2 checkout 35a3dca16b0908a7ae91c9ceaedc9a0200feea63
+#   git -C lilygo-t-glass-v2 apply ../patches/lilygo-t-glass-v2.patch
+# What it does: copies each screen frame into the panel's own DMA buffer (the SPI driver otherwise
+# borrowed a 32 KB bounce buffer per redraw and the prism froze once memory fragmented), and logs
+# the error code of a failed redraw (VGDIAG).
+diff --git a/src/LilyGo_Wristband.cpp b/src/LilyGo_Wristband.cpp
+index 3126e53..6975549 100644
+--- a/src/LilyGo_Wristband.cpp
++++ b/src/LilyGo_Wristband.cpp
+@@ -240,7 +240,22 @@ static esp_err_t panel_jd9613_draw_bitmap(esp_lcd_panel_t *panel, int x_start, i
+         data_ptr = jd9613->frame_buffer;
+     }
+ #endif
+-    esp_lcd_panel_io_tx_color(io, LCD_CMD_RAMWR, data_ptr, write_colors_bytes);
++    // verbi-glass fix: LVGL renders into PSRAM, which the SPI DMA cannot read, so the SPI driver
++    // allocated a DMA bounce buffer (up to 32 KB) for every transfer. Once Wi-Fi and TLS fragment
++    // internal RAM that allocation fails (ESP_ERR_NO_MEM) on every redraw and the screen freezes.
++    // Copy into the panel's own DMA frame buffer instead, allocated once at init. Reusing it is safe:
++    // the CASET/RASET writes above wait for the previous transfer to finish.
++    if (data_ptr != jd9613->frame_buffer && write_colors_bytes <= JD9613_WIDTH * JD9613_HEIGHT * sizeof(uint16_t)) {
++        memcpy(jd9613->frame_buffer, data_ptr, write_colors_bytes);
++        data_ptr = jd9613->frame_buffer;
++    }
++    // verbi-glass instrumentation: the driver's own failure line carries no error code.
++    esp_err_t tx = esp_lcd_panel_io_tx_color(io, LCD_CMD_RAMWR, data_ptr, write_colors_bytes);
++    if (tx != ESP_OK) {
++        log_e("VGDIAG tx_color %s bytes=%u area=%ux%u dma_largest=%u dma_free=%u", esp_err_to_name(tx), (unsigned)write_colors_bytes,
++              (unsigned)width, (unsigned)height, (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA),
++              (unsigned)heap_caps_get_free_size(MALLOC_CAP_DMA));
++    }
+     return ESP_OK;
+ }
+ 

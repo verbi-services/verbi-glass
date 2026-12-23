@@ -1,0 +1,25 @@
+app = "your-relay-app"   # pick your own app name
+primary_region = "ams"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+
+# Stock Node image with server.mjs copied in: no image build needed.
+[build]
+  image = "node:22-alpine"
+
+[[files]]
+  guest_path = "/app/server.mjs"
+  local_path = "server.mjs"
+
+[processes]
+  app = "node /app/server.mjs"

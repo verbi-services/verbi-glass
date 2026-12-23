@@ -1,0 +1,11 @@
+keys/
+.pio/
+firmware/.pio/
+lilygo-t-glass-v2/
+.platformio
+recordings/
+logs/
+*.log
+tools/fontgen/node_modules/
+.DS_Store
+__pycache__/
