@@ -128,6 +128,10 @@ static void showBattery()   // about 40 ms on the glasses, so only every 30 s
 // A tap on the button moves to the next caption language; the choice survives a restart.
 static void nextLang()
 {
+    if (!translate::available()) {   // the saved choice is left alone for a later build with a key
+        Serial.println("LANG as heard only: this build has no translation key (keys/openrouter.key)");
+        return;
+    }
     translate::setLang((translate::lang() + 1) % LANG_COUNT);
     gPrefs.putUChar("lang", translate::lang());
     showStatus();
@@ -184,7 +188,7 @@ void setup()
     showStatus();
     showBattery();
     Serial.printf("READY board %s, mic %s, host %s, ring %u s, captions %s, model %s\n", board::name(), board::mic().name(),
-                  kHost, (unsigned)(gRing.capacity() / (kRate * 2)), translate::langName(translate::lang()), kTrModel);
+                  kHost, (unsigned)(gRing.capacity() / (kRate * 2)), translate::langName(translate::lang()), translate::available() ? kTrModel : "none (no translation key)");
 }
 
 static void printStats(uint32_t loopMaxMs)

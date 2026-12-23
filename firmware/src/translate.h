@@ -17,6 +17,7 @@ const char *langTag(uint8_t lang);    // "EN" ... "as heard"
 // connection here is opened only then, so the two TLS handshakes never run at once).
 void begin(void (*done)(int32_t id, const char *text), bool (*streamLive)());
 
+bool available();             // false: built without a translation key, so captions are always as heard
 uint8_t lang();
 void setLang(uint8_t lang);   // also lets a refused key try again
 bool paused();                // the key was refused or is out of credit

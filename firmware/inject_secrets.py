@@ -2,8 +2,9 @@
 # files outside the source tree and never in a header.
 #   keys/glass.key       a Verbi API key (vb_sk_…)
 #   keys/wifi.txt        Wi-Fi networks, two lines each: name, then password (2.4 GHz networks only).
-#                        Up to 3 networks; the glasses join whichever of them is in range (strongest first).
-#   keys/openrouter.key  an OpenRouter key for caption translation (first non-empty line, sk-or-…)
+#                        Up to 3 networks, tried in this order; the first one in range is joined.
+#   keys/openrouter.key  optional: an OpenRouter key for caption translation (first non-empty line, sk-or-…).
+#                        Without it (and without keys/relay.txt) the build shows captions as heard only.
 #   keys/mirror.txt      optional: a token of your own choosing (8 to 40 letters and digits). With it the
 #                        firmware includes the prism mirror, and tools/mirror.py must present the same token.
 import os
@@ -25,8 +26,8 @@ nets = [(lines[i], lines[i + 1]) for i in range(0, len(lines) - 1, 2) if lines[i
 
 or_path = os.path.join(keys, "openrouter.key")
 or_key = next((l.strip() for l in open(or_path) if l.strip()), "") if os.path.exists(or_path) else ""
-if not or_key.startswith("sk-or-"):
-    raise SystemExit("no OpenRouter key: put it in keys/openrouter.key (first line, sk-or-…)")
+if or_key and not or_key.startswith("sk-or-"):
+    raise SystemExit("keys/openrouter.key does not hold an OpenRouter key (first line, sk-or-…)")
 
 # keys/relay.txt (optional): line 1 the relay's URL, line 2 the glasses' token. With it the glasses translate
 # through relay/ instead of calling OpenRouter themselves (for a network that cannot reach OpenRouter).
@@ -36,6 +37,9 @@ if os.path.exists(relay):
     r = [l.strip() for l in open(relay) if l.strip()]
     if len(r) >= 2:
         tr_url, tr_auth = r[0], r[1]
+if not tr_auth:
+    tr_url = ""
+    print("inject_secrets: no keys/openrouter.key: this build shows captions as heard, without translation")
 
 defines = [
     ("VERBI_KEY", env.StringifyMacro(key)),  # noqa: F821

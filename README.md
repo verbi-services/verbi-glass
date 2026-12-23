@@ -13,15 +13,19 @@ screen, the captions on the serial port. See [A bare ESP32-S3 board](#a-bare-esp
 - A LILYGO T-Glass **V2** (the V3 is a different board and is not supported here), or any ESP32-S3 board
   and a microphone (below).
 - [PlatformIO](https://platformio.org/install/cli) (`pio` on your path).
-- A Verbi API key. One command, no email:
+- A Verbi API key. One command, no email, no card:
   `curl -s -XPOST https://verbi.services/v1/signup`
-- An [OpenRouter](https://openrouter.ai) key, for caption translation.
+  The answer is JSON; the key is its `api_key` (`vb_sk_…`). It is shown this once and cannot be
+  recovered, so save it. See [The Verbi key](#the-verbi-key) for what it allows.
+- Optional, for caption translation: an [OpenRouter](https://openrouter.ai) key with some credit on it
+  (the model, `deepseek/deepseek-v4.1-flash`, is a paid one). Without the key the build still works and
+  shows the captions as heard.
 - A 2.4 GHz Wi-Fi network (the ESP32-S3 has no 5 GHz radio). On a Pixel hotspot turn on "Extend compatibility".
 
 ## Build and flash
 
 ```
-git clone <this repository> verbi-glasses && cd verbi-glasses
+git clone https://github.com/verbi-services/verbi-glass.git && cd verbi-glass
 
 # LilyGO's board support, at the commit the patch was made for, with our fix applied
 git clone https://github.com/Xinyuan-LilyGO/T-GlassV2.git lilygo-t-glass-v2
@@ -31,7 +35,7 @@ git -C lilygo-t-glass-v2 apply ../patches/lilygo-t-glass-v2.patch
 # your keys (this folder is ignored by git)
 mkdir keys
 echo 'vb_sk_...'  > keys/glass.key        # Verbi API key
-echo 'sk-or-...'  > keys/openrouter.key   # OpenRouter key
+echo 'sk-or-...'  > keys/openrouter.key   # OpenRouter key (optional: leave it out for captions as heard)
 printf 'MyNetwork\nMyPassword\n' > keys/wifi.txt
 
 cd firmware
@@ -46,12 +50,25 @@ The first build downloads the ESP32 toolchain into `.platformio/` inside this fo
 No glasses needed: the `bare` build runs on any ESP32-S3 board with 4 MB of flash or more and prints the
 captions on serial. It needs nothing of LilyGO's, so skip the three `lilygo-t-glass-v2` lines above.
 
-1. Wire a microphone to three free pins (two for a PDM microphone) and to 3.3 V and ground.
+1. Wire a microphone to three free pins (two for a PDM microphone) and to 3.3 V and ground. The build's
+   defaults, for a standard I2S microphone such as the INMP441:
+
+   | Microphone pin | ESP32-S3 | Setting |
+   |---|---|---|
+   | VDD | 3V3 | |
+   | GND | GND | |
+   | SCK (BCLK) | GPIO 4 | `MIC_PIN_CLK` |
+   | WS (LRCL) | GPIO 5 | `MIC_PIN_WS` |
+   | SD (DOUT) | GPIO 6 | `MIC_PIN_DATA` |
+   | L/R (SELECT) | GND | `MIC_RIGHT=0`; tied to 3V3 instead, set `MIC_RIGHT=1` |
+
+   A PDM microphone has two signal pins: CLK to `MIC_PIN_CLK`, DATA to `MIC_PIN_DATA`, and `MIC_PDM=1`.
+   Any free GPIOs will do; avoid the ones your board uses for its flash, PSRAM, USB and boot straps.
 2. In `firmware/platformio.ini`, under `[env:bare]`, set the kind of microphone and the pins:
    `MIC_PDM` (0 for a standard I2S microphone such as the INMP441, 1 for a PDM one), `MIC_PIN_CLK`,
    `MIC_PIN_WS`, `MIC_PIN_DATA`, `MIC_RIGHT`, `MIC_GAIN`. The comments there also say what to add for a
    board whose only USB port is the chip's own, and for a module with PSRAM.
-3. `pio run -e bare -t upload`, then `pio device monitor`.
+3. In `firmware/`: `pio run -e bare -t upload`, then `pio device monitor`.
 
 On serial, among the diagnostics:
 
@@ -78,13 +95,23 @@ left dark (`pio run -e bare_tglass -t upload`), with its 2 MB of PSRAM and witho
 | File | Contents |
 |---|---|
 | `keys/glass.key` | Verbi API key (`vb_sk_…`) |
-| `keys/openrouter.key` | OpenRouter key (`sk-or-…`), first non-empty line |
-| `keys/wifi.txt` | Up to 3 networks, two lines each: name, then password. The first one in range wins. |
+| `keys/openrouter.key` | Optional. OpenRouter key (`sk-or-…`), first non-empty line. Without it the captions are shown as heard and the button does not change the language. |
+| `keys/wifi.txt` | Up to 3 networks, two lines each: name, then password. They are tried in this order; the first one in range wins. |
 | `keys/relay.txt` | Optional. Line 1 the URL of your `relay/`, line 2 its token. See below. |
 | `keys/mirror.txt` | Optional. A token of your own choosing, 8 to 40 letters and digits. With it the firmware includes the prism mirror (below). |
 
 `firmware/inject_secrets.py` compiles them into the firmware at build time, so they never sit in a source file.
 The key is readable by anyone who holds the device; that is fine for glasses you built for yourself.
+
+## The Verbi key
+
+- A key made without an email has a free allowance of 2 hours of speech a month, and silence is not
+  counted. Verifying an email on the account raises it. The current figures and prices are in
+  [llms.txt](https://verbi.services/llms.txt).
+- When the allowance is used up Verbi refuses the stream. The firmware prints `VERBI ERROR` with the reason
+  on serial and tries again every 3 s; nothing is shown on the prism.
+- Verbi allows 3 new accounts per 30 days from one network, and trying the live demo on verbi.services
+  makes one of them.
 
 ## Using the glasses
 

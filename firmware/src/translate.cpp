@@ -25,7 +25,8 @@ struct TrJob {
 QueueHandle_t gQ;
 void (*gDone)(int32_t, const char *);
 bool (*gStreamLive)();
-volatile uint8_t gLang = LANG_EN;
+const bool kAvailable = TR_AUTH[0] != '\0';   // built with a translation key (or a relay)
+volatile uint8_t gLang = kAvailable ? LANG_EN : LANG_HEARD;
 volatile bool gPaused = false;
 volatile uint32_t gOk = 0, gFail = 0, gLastMs = 0, gSkipped = 0;
 
@@ -224,11 +225,13 @@ void begin(void (*done)(int32_t, const char *), bool (*streamLive)())
     xTaskCreatePinnedToCore(trTask, "tr", 16384, nullptr, 4, nullptr, 0);
 }
 
+bool available() { return kAvailable; }
+
 uint8_t lang() { return gLang; }
 
 void setLang(uint8_t lang)
 {
-    gLang = lang % LANG_COUNT;
+    gLang = kAvailable ? lang % LANG_COUNT : (uint8_t)LANG_HEARD;
     gPaused = false;   // a tap after "refused" / "out of credit" tries again
 }
 
