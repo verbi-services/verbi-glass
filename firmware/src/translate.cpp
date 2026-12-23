@@ -234,10 +234,12 @@ void setLang(uint8_t lang)
 
 bool paused() { return gPaused; }
 
-Submit submit(int32_t id, const char *text)
+Submit submit(int32_t id, const char *text, const char *spoken)
 {
     const uint8_t lang = gLang;
-    const bool wanted = lang != LANG_HEARD && !gPaused;
+    const bool same = lang != LANG_HEARD && spoken && !strcasecmp(spoken, kLangTag[lang]);   // "en" against "EN"
+    if (same) Serial.printf("TR not needed [%d]: spoken in %s\n", (int)id, kLangName[lang]);
+    const bool wanted = lang != LANG_HEARD && !gPaused && !same;
     static TrJob job;                    // one caller: the net task
     job.id = id;
     job.lang = wanted ? lang : (uint8_t)LANG_HEARD;

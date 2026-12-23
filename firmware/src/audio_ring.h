@@ -45,6 +45,12 @@ public:
         xSemaphoreGive(lock_);
         return ok;
     }
+    void keepNewest(size_t n)   // forget all but the newest n bytes: old sound nobody is waiting for
+    {
+        xSemaphoreTake(lock_, portMAX_DELAY);
+        if (size_ > n) size_ = n;
+        xSemaphoreGive(lock_);
+    }
     size_t capacity() const { return cap_; }
     size_t dropped() const { return dropped_; }
     size_t fill() const { return size_; }

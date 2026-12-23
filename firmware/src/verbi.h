@@ -9,7 +9,9 @@ namespace verbi {
 
 // What Verbi sends, handed on. All of these are called on the net task.
 struct Handlers {
-    void (*caption)(int32_t id, const char *text, float start, float end);   // an utterance, numbered here
+    // An utterance, numbered here. `spoken` is the language Verbi detected for it ("en", "fr", ...), or ""
+    // when it did not say or was not sure.
+    void (*caption)(int32_t id, const char *text, float start, float end, const char *spoken);
     // The punctuation that ends caption `id`. Verbi sends it after the caption, once it has heard the speech
     // that follows (`mark_before`, on a later transcript frame or on the final).
     void (*mark)(int32_t id, const char *mark);

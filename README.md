@@ -64,7 +64,7 @@ On serial, among the diagnostics:
 The BOOT button does what the glasses' touch pad does: a tap moves to the next caption language, holding it
 prints the text as heard.
 
-**PSRAM.** With PSRAM the chip holds the newest 30 s of audio through a stalled send or a reconnect. Without it
+**PSRAM.** With PSRAM the chip holds the newest 30 s of audio through a stalled send. Without it
 the buffer comes out of the ordinary memory, where Wi-Fi and the two TLS connections need about 120 KB of the
 219 KB there is, so it holds 2 s: the build works, but a send that stalls for longer than that loses audio
 (`dropped` in the `STATS` line), and sends do stall for seconds now and then. A module with PSRAM is the better choice.
@@ -98,11 +98,15 @@ The key is readable by anyone who holds the device; that is fine for glasses you
 - A tap on the touch pad (or the BOOT button) moves to the next caption language: English (the default), Russian, French,
   as heard. The choice is kept across restarts. With a language chosen, a caption appears once its
   translation has come, and only as the translation; one whose translation fails is not shown. Holding the
-  pad shows the words as heard while it is held.
+  pad shows the words as heard while it is held. Speech that Verbi detects as already being in the chosen
+  language is not translated: it is shown at once, exactly as Verbi sent it.
 - The status line shows the caption language on the left (with a red "off" when the translation key is
   refused or out of credit) and the battery on the right. While Verbi is scaling up to meet load, the meter
   of Verbi's live demo page runs beside the battery: three amber bars filling one after another. Captions
-  come late until the bars turn green for a moment and go (at most 30 s).
+  come late until the bars turn green for a moment and go (at most 30 s). From switch-on, and again after a
+  lost connection, a small amber dot blinks left of the battery until the glasses are connected; it turns
+  green for a moment and goes, and from then on words are captioned on time. What the microphone heard
+  before the connection opened is not sent: it would only put every caption that far behind. On serial the status line says "getting ready" for the same stretch.
 - Only captions go into the caption area. Connection, Wi-Fi, language and error messages are not shown on
   the prism; they are on serial.
 

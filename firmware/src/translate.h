@@ -27,7 +27,9 @@ enum Submit {
     NOT_SHOWN,     // translation is behind: this caption is dropped
 };
 // Every caption goes through here (as-heard ones too: they are context for the next). Any task.
-Submit submit(int32_t id, const char *text);
+// `spoken`: the language Verbi detected for the caption ("en", ...) or "". A caption already in the chosen
+// language is not translated: it is shown at once, exactly as Verbi sent it.
+Submit submit(int32_t id, const char *text, const char *spoken);
 
 struct Stats { uint32_t ok, fail, skipped, lastMs; };
 Stats stats();

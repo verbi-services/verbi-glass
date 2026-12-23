@@ -34,6 +34,8 @@ struct Status {
     bool translationOff;   // the translation key was refused or is out of credit; a tap on the button retries
     int batteryPct;        // -1: no reading
     Scaling scaling;
+    bool ready;            // connected to Verbi, and the sound saved up while connecting has been sent: words
+                           // spoken now are captioned on time. False from switch-on and after a lost connection.
 };
 
 class Display {

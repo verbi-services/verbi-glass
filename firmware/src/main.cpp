@@ -35,7 +35,7 @@
 static AudioRing gRing;
 static Display *gDisplay;
 static Preferences gPrefs;
-static Status gStatus = {"", false, -1, Scaling::Off};
+static Status gStatus = {"", false, -1, Scaling::Off, false};
 
 // ---- From the tasks to the loop: a queue of small messages, applied to the caption model and the status
 // by the loop.
@@ -65,9 +65,9 @@ static void postUi(UiKind kind, int32_t id = 0, const char *text = "", bool flag
 
 // ---- Net task side: what Verbi sends. A caption goes to translation first; the loop is told whether to
 // show it now or to hold it until its translation lands.
-static void onCaption(int32_t id, const char *text, float, float)
+static void onCaption(int32_t id, const char *text, float, float, const char *spoken)
 {
-    switch (translate::submit(id, text)) {
+    switch (translate::submit(id, text, spoken)) {
     case translate::AS_HEARD: postUi(UI_CAPTION, id, text, false); break;
     case translate::TRANSLATING: postUi(UI_CAPTION, id, text, true); break;
     case translate::NOT_SHOWN: break;
@@ -262,6 +262,15 @@ void loop()
     if (translate::paused() != wasPaused) {
         wasPaused = translate::paused();
         showStatus();
+    }
+
+    // Ready: connected, and the sound saved up while connecting has been sent. It holds until the connection
+    // drops, so a slow moment on the network does not bring the getting-ready sign back.
+    const bool ready = verbi::live() && (gStatus.ready || gRing.fill() < kReadyBacklogBytes);
+    if (ready != gStatus.ready) {
+        gStatus.ready = ready;
+        showStatus();
+        Serial.printf("LINK %s\n", ready ? "ready" : "getting ready");
     }
 
     static UiMsg m;

@@ -43,6 +43,7 @@ void SerialDisplay::statusChanged(const Status &s)
     String line = String("== ") + s.lang;
     if (s.translationOff) line += ", translation off";
     if (s.scaling == Scaling::On) line += ", Verbi is scaling up";
+    if (!s.ready) line += ", getting ready";
     if (line == status_) return;   // the battery alone does not make a line
     status_ = line;
     Serial.println(line);

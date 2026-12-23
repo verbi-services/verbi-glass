@@ -55,6 +55,8 @@ void handleFrame(const uint8_t *payload, size_t len)
     filter["segments"][0]["text"] = true;
     filter["segments"][0]["start"] = true;
     filter["segments"][0]["end"] = true;
+    filter["segments"][0]["detected_language"] = true;
+    filter["segments"][0]["detected_language_confidence"] = true;
     filter["billed_speech_sec_total"] = true;
     filter["error_code"] = true;
     filter["error_message"] = true;
@@ -97,7 +99,10 @@ void handleFrame(const uint8_t *payload, size_t len)
             Serial.printf("CAPTION [%.2f-%.2f] %s\n", start, end, text);
             if (nonAscii) Serial.printf("NONASCII %d bytes: %s\n", nonAscii, hex.c_str());
             gLastCap = ++gCapSeq;
-            gH.caption(gLastCap, text, start, end);
+            // The language Verbi detected for it, when it says so and is sure enough ("en", "fr", ...).
+            const char *spoken = seg["detected_language"] | "";
+            if ((seg["detected_language_confidence"] | 0.0f) < kLangSureMin) spoken = "";
+            gH.caption(gLastCap, text, start, end, spoken);
         }
         if (doc.containsKey("billed_speech_sec_total")) {
             gBilledNow = doc["billed_speech_sec_total"];
@@ -125,11 +130,17 @@ void onSocket(WStype_t type, uint8_t *payload, size_t len)
     case WStype_CONNECTED:
         gWs.sendTXT(String("{\"type\":\"start\",\"api_key\":\"") + VERBI_KEY + "\"}");
         gWs.sendBIN(kWavHeader, sizeof(kWavHeader));
+        // What the microphone heard while there was no connection is old by now: sending it would put every
+        // caption that far behind until it had all gone out. Start from the present instead.
+        {
+            const size_t before = gRing->fill();
+            gRing->keepNewest(kKeepOnConnectBytes);
+            Serial.printf("SOCKET open, %.1f s of earlier sound not sent\n", (before - gRing->fill()) / (float)(kRate * 2));
+        }
         gLive = true;
         gScaling = false;
         gLastCap = -1;   // a new request: no mark of the one before will come
         gH.connection(true);
-        Serial.println("SOCKET open");
         break;
     case WStype_DISCONNECTED:
         if (gLive) {

@@ -41,6 +41,13 @@ static uint32_t gScaleAt = 0;         // when the state began
 static lv_obj_t *gScaleBox;           // holds the three bars
 static lv_obj_t *gScaleBar[3];
 static lv_timer_t *gScaleTimer;
+// Getting ready (from switch-on, and after a lost connection): a dot in the status line, left of the battery
+// and of the meter. It blinks amber until words spoken now would be captioned on time, then ends as the meter does.
+enum DotState : uint8_t { DOT_OFF, DOT_WAIT, DOT_DONE };
+static DotState gDotState = DOT_OFF;
+static uint32_t gDotAt = 0;
+static lv_obj_t *gDot;
+static lv_timer_t *gDotTimer;
 static int gBattPct = -1;            // the last battery reading, -1 before the first
 
 // When the display driver reports a failed transfer, note how much DMA-capable memory there was at that
@@ -142,6 +149,15 @@ static const uint8_t kScaleFull[3] = {5, 8, 12}, kScaleWait[3] = {2, 5, 8};
 static const float kScaleStart[3] = {0.0f, 0.30f, 0.60f};   // where in the cycle each bar starts to light up
 static const uint8_t kScaleDim = 56;                        // opacity .22
 
+// The right end of the status line, from the right: the battery, the scaling-up meter, the getting-ready dot.
+static void layoutRight()
+{
+    lv_obj_update_layout(gBatt);   // the label's width, before anything is put beside it
+    lv_obj_align_to(gScaleBox, gBatt, LV_ALIGN_OUT_LEFT_MID, -3, 0);
+    const bool meter = !lv_obj_has_flag(gScaleBox, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_align_to(gDot, meter ? gScaleBox : gBatt, LV_ALIGN_OUT_LEFT_MID, -3, 0);
+}
+
 static void scaleTick(lv_timer_t *)
 {
     const uint32_t el = millis() - gScaleAt;
@@ -165,6 +181,24 @@ static void scaleTick(lv_timer_t *)
         gScale = SCALE_OFF;
         lv_obj_add_flag(gScaleBox, LV_OBJ_FLAG_HIDDEN);
         lv_timer_pause(gScaleTimer);
+        layoutRight();
+    }
+}
+
+// Amber, full for half a second and dim for half a second; when ready, green for 2 s, fading for 0.7 s, gone.
+static void dotTick(lv_timer_t *)
+{
+    const uint32_t el = millis() - gDotAt;
+    if (gDotState == DOT_WAIT) {
+        lv_obj_set_style_bg_color(gDot, lv_color_make(0xff, 0xb3, 0x00), 0);
+        lv_obj_set_style_bg_opa(gDot, el % 1000 < 500 ? 255 : kScaleDim, 0);
+    } else if (gDotState == DOT_DONE && el < 2700) {
+        lv_obj_set_style_bg_color(gDot, lv_color_make(0x34, 0xc7, 0x59), 0);
+        lv_obj_set_style_bg_opa(gDot, el < 2000 ? 255 : (int)lroundf(255 * (2700 - el) / 700.0f), 0);
+    } else {
+        gDotState = DOT_OFF;
+        lv_obj_add_flag(gDot, LV_OBJ_FLAG_HIDDEN);
+        lv_timer_pause(gDotTimer);
     }
 }
 
@@ -219,6 +253,13 @@ static void setupScreen()
     lv_obj_add_flag(gScaleBox, LV_OBJ_FLAG_HIDDEN);
     gScaleTimer = lv_timer_create(scaleTick, 100, nullptr);
     lv_timer_pause(gScaleTimer);
+    gDot = lv_obj_create(win);   // the getting-ready dot, 6 px across
+    lv_obj_remove_style_all(gDot);
+    lv_obj_set_size(gDot, 6, 6);
+    lv_obj_set_style_radius(gDot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_add_flag(gDot, LV_OBJ_FLAG_HIDDEN);
+    gDotTimer = lv_timer_create(dotTick, 100, nullptr);
+    lv_timer_pause(gDotTimer);
 
     // The caption text, bottom-aligned; the box clips what runs off its top.
     gBox = lv_obj_create(win);
@@ -266,14 +307,11 @@ static void drawStatus(const Status &s)
     lv_label_set_text(gStatus, t.c_str());
 }
 
-// The right end of the status line: the battery, and left of it the scaling-up meter while Verbi is
-// scaling up (captions come late until it goes, at most 30 s).
 static void drawBattery()
 {
     String t = gBattPct < 0 ? String("") : (gBattPct <= 20 ? String("#ff4040 ") : String("")) + String(gBattPct) + "%" + (gBattPct <= 20 ? "#" : "");
     lv_label_set_text(gBatt, t.c_str());
-    lv_obj_update_layout(gBatt);   // the label's new width, before the meter is put beside it
-    lv_obj_align_to(gScaleBox, gBatt, LV_ALIGN_OUT_LEFT_MID, -3, 0);
+    layoutRight();
 }
 
 static void showScaling(ScaleState to)   // SCALE_DONE only ends a build-up; SCALE_OFF clears at once
@@ -284,11 +322,24 @@ static void showScaling(ScaleState to)   // SCALE_DONE only ends a build-up; SCA
     if (to == SCALE_OFF) {
         lv_obj_add_flag(gScaleBox, LV_OBJ_FLAG_HIDDEN);
         lv_timer_pause(gScaleTimer);
+        layoutRight();
         return;
     }
     lv_obj_clear_flag(gScaleBox, LV_OBJ_FLAG_HIDDEN);
     lv_timer_resume(gScaleTimer);
     scaleTick(nullptr);
+    layoutRight();
+}
+
+static void showReady(bool ready)   // "ready" only ends a wait; "not ready" starts one
+{
+    if (ready ? gDotState != DOT_WAIT : gDotState == DOT_WAIT) return;
+    gDotState = ready ? DOT_DONE : DOT_WAIT;
+    gDotAt = millis();
+    lv_obj_clear_flag(gDot, LV_OBJ_FLAG_HIDDEN);
+    lv_timer_resume(gDotTimer);
+    dotTick(nullptr);
+    layoutRight();
 }
 
 class PrismDisplay : public Display {
@@ -323,6 +374,7 @@ public:
         gBattPct = s.batteryPct;
         drawBattery();
         showScaling(s.scaling == Scaling::On ? SCALE_ON : s.scaling == Scaling::Done ? SCALE_DONE : SCALE_OFF);
+        showReady(s.ready);
     }
 
     void service(uint32_t now) override
