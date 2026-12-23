@@ -43,7 +43,7 @@ def rgba_of(pixel_bytes, swapped):
 
 
 def unpack(payload):
-    """One packet's run-length coded payload -> its pixels (2 bytes each). See firmware/src/mirror_rle.h."""
+    """One packet's run-length coded payload -> its pixels (2 bytes each). See firmware/src/boards/tglass/mirror_rle.h."""
     out = bytearray()
     i, n = 0, len(payload)
     while i < n:

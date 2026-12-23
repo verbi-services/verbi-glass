@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates the prism's fonts into firmware/src/fonts/ (needs `npm install` here once).
+# Regenerates the prism's fonts into firmware/src/boards/tglass/fonts/ (needs `npm install` here once).
 # LVGL's built-in Montserrat is English-only and starts at 8 px; these are DejaVu Sans (shipped with LVGL).
 #   caption_font_10  everything on the prism: accented Latin, Romanian, Greek, Cyrillic, typographic
 #                    punctuation, euro, music notes (the music line, as in Verbi's live demo)
@@ -7,7 +7,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 FW="$HERE/../../firmware"
 TTF="$FW/.pio/libdeps/glass/lvgl/scripts/built_in_font/DejaVuSans.ttf"
-OUT="$FW/src/fonts"
+OUT="$FW/src/boards/tglass/fonts"
 CONV="$HERE/node_modules/.bin/lv_font_conv"
 mkdir -p "$OUT"
 "$CONV" --bpp 4 --size 10 --font "$TTF" \

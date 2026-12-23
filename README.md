@@ -3,11 +3,15 @@
 Firmware for the LILYGO T-Glass V2 (ESP32-S3) that streams the microphone to [Verbi](https://verbi.services)
 and shows live captions and sound events on the prism.
 
+The same firmware has a second build for a bare ESP32-S3 board with a microphone wired to it: no glasses, no
+screen, the captions on the serial port. See [A bare ESP32-S3 board](#a-bare-esp32-s3-board-with-a-microphone).
+
 <!-- Description, photos and the story of the build: to be written by the author. -->
 
 ## What you need
 
-- A LILYGO T-Glass **V2** (the V3 is a different board and is not supported here).
+- A LILYGO T-Glass **V2** (the V3 is a different board and is not supported here), or any ESP32-S3 board
+  and a microphone (below).
 - [PlatformIO](https://platformio.org/install/cli) (`pio` on your path).
 - A Verbi API key. One command, no email:
   `curl -s -XPOST https://verbi.services/v1/signup`
@@ -37,6 +41,38 @@ pio device monitor       # serial log, 115200 baud
 
 The first build downloads the ESP32 toolchain into `.platformio/` inside this folder (about 2 GB).
 
+## A bare ESP32-S3 board with a microphone
+
+No glasses needed: the `bare` build runs on any ESP32-S3 board with 4 MB of flash or more and prints the
+captions on serial. It needs nothing of LilyGO's, so skip the three `lilygo-t-glass-v2` lines above.
+
+1. Wire a microphone to three free pins (two for a PDM microphone) and to 3.3 V and ground.
+2. In `firmware/platformio.ini`, under `[env:bare]`, set the kind of microphone and the pins:
+   `MIC_PDM` (0 for a standard I2S microphone such as the INMP441, 1 for a PDM one), `MIC_PIN_CLK`,
+   `MIC_PIN_WS`, `MIC_PIN_DATA`, `MIC_RIGHT`, `MIC_GAIN`. The comments there also say what to add for a
+   board whose only USB port is the chip's own, and for a module with PSRAM.
+3. `pio run -e bare -t upload`, then `pio device monitor`.
+
+On serial, among the diagnostics:
+
+```
+== EN                                  the status: caption language, "translation off", "Verbi is scaling up"
+>> Hello everyone                      a new piece of the text
+>>+ .                                  what was added to the piece before (its end mark)
+```
+
+The BOOT button does what the glasses' touch pad does: a tap moves to the next caption language, holding it
+prints the text as heard.
+
+**PSRAM.** With PSRAM the chip holds the newest 30 s of audio through a stalled send or a reconnect. Without it
+the buffer comes out of the ordinary memory, where Wi-Fi and the two TLS connections need about 120 KB of the
+219 KB there is, so it holds 2 s: the build works, but a send that stalls for longer than that loses audio
+(`dropped` in the `STATS` line), and sends do stall for seconds now and then. A module with PSRAM is the better choice.
+
+**What was tested.** The bare build was run on the T-Glass V2's own chip and PDM microphone with the prism
+left dark (`pio run -e bare_tglass -t upload`), with its 2 MB of PSRAM and without. The standard I2S path
+(INMP441 and the like) and 8 MB octal PSRAM compile but have not been run on hardware.
+
 ## The keys folder
 
 | File | Contents |
@@ -57,8 +93,8 @@ The key is readable by anyone who holds the device; that is fine for glasses you
   pieces, and the oldest words run off the top, fading out under the status line. The text is a little
   darker than white; each new piece appears white and settles to the text's brightness over three
   seconds, whatever comes after it, which shows where the new words begin (`kTextLevel`, `kNewFadeMs`
-  and `kTopFadePx` in `firmware/src/main.cpp`). Lines for music, singing
-  and sounds are switched off for now (`kShowEvents` in `firmware/src/main.cpp`); serial still logs the events.
+  and `kTopFadePx` in `firmware/src/boards/tglass/display_prism.cpp`). Lines for music, singing
+  and sounds are switched off for now (`kShowEvents` in `firmware/src/config.h`); serial still logs the events.
 - A tap on the touch pad (or the BOOT button) moves to the next caption language: English (the default), Russian, French,
   as heard. The choice is kept across restarts. With a language chosen, a caption appears once its
   translation has come, and only as the translation; one whose translation fails is not shown. Holding the
@@ -93,19 +129,45 @@ changes. The pictures are not encrypted: they are as private as the Wi-Fi networ
 `keys/mirror.txt` out of a build you wear outside. `python3 tools/mirror_selftest.py` checks the mirror's
 coding and the viewer on a computer, without the glasses.
 
+## How the firmware is put together
+
+Everything is in `firmware/src/`. Three parts are swappable, each behind a small header:
+
+| Header | What it stands for | What implements it |
+|---|---|---|
+| `mic.h` | The microphone: 16 kHz, mono, 16-bit samples | `mic_i2s.cpp`: a PDM or a standard I2S microphone, by its pins |
+| `display.h` | Where the captions and the status go | `boards/tglass/display_prism.cpp` (the prism, LVGL), `display_serial.cpp` (the serial port) |
+| `board.h` | Which microphone and display a board has, its button and battery | `boards/tglass/`, `boards/bare/` |
+
+The rest does not know which board it runs on:
+
+| File | What |
+|---|---|
+| `main.cpp` | Starts the parts, carries what the tasks report over to the loop, runs the loop (button, status, serial commands, `STATS`) |
+| `config.h` | Every number and name worth changing |
+| `capture.cpp` | Mic task: 20 ms blocks, DC offset removed, gain added, into the audio ring (`audio_ring.h`) |
+| `verbi.cpp`, `wifi_nets.cpp` | Net task: Wi-Fi, the live socket to Verbi, audio out, Verbi's replies in |
+| `translate.cpp` | Translation task: one request per caption over one kept-alive TLS connection |
+| `captions.cpp` | The text on show: pieces, their translations and end marks |
+
+To show the captions on another screen, write a class with the four calls of `display.h`
+(`display_serial.cpp` is the smallest example) and return it from your board's `display()`. To use another
+microphone, do the same with `mic.h`. To add a board, copy `boards/bare/`, change what its functions
+return, and add an environment to `platformio.ini` whose `build_src_filter` picks your folder.
+
 ## Folders
 
 | Folder | What |
 |---|---|
-| `firmware/` | The PlatformIO project. `src/main.cpp` is nearly all of it; `src/mirror_rle.h` packs the mirror's pictures. |
+| `firmware/` | The PlatformIO project (above). `platformio.ini` holds the builds: `glass`, `bare`, `bare_tglass`. |
 | `patches/` | Our fix to LilyGO's display driver (the header of the patch says what it does and why). |
 | `relay/` | Optional small relay for translation requests, for a network that cannot reach OpenRouter directly. |
 | `tools/` | `serial_log.py` (timestamped serial log), `tap.py` (record 8 s of exactly the audio the glasses stream), `ws_send.py` (send a WAV file to Verbi the way the glasses do), `mirror.py` and `mirror_selftest.py` (the prism mirror, above), `fontgen/` (regenerate the caption font). |
 
 ## Diagnostics on serial
 
-`STATS` every 5 s (mic level, dropped audio, failed sends, screen memory, failed redraws, Wi-Fi signal, stalled
-sends, frames received), `SLOWSEND` for any send over 0.3 s, `VGDIAG` on a failed redraw, `TR <lang> <ms>` per
+`STATS` every 5 s (mic level, dropped audio, failed sends, free memory and its largest block, Wi-Fi signal, stalled
+sends, frames received; on the glasses also screen memory and failed redraws), `SLOWSEND` for any send over 0.3 s, `VGDIAG` on a failed redraw, `TR <lang> <ms>` per
 translation, `TR warm-up` when the translation connection is opened ahead of the captions, `VERBI scaling up
 began` / `over`, `MIRROR ...` when a mirror viewer comes or goes. Sending `s` runs the scaling-up meter
 without Verbi scaling up (`S` ends it). Sending `r` returns 8 s of exactly the streamed audio (`tools/tap.py` saves it as a WAV file).

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the prism mirror without the glasses: mirror_selftest.py
 
-Compiles the firmware's own run-length coder (firmware/src/mirror_rle.h) for this computer, packs test
+Compiles the firmware's own run-length coder (firmware/src/boards/tglass/mirror_rle.h) for this computer, packs test
 pictures with it into packets laid out as the firmware lays them out, and checks that tools/mirror.py
 reads back exactly the pixels that went in: packets in order, out of order, and with one missing. Then
 it plays the glasses over real UDP on this computer, including a lost picture that must be asked for again.
@@ -59,7 +59,7 @@ int main() {
 def build(tmp):
     src, exe = os.path.join(tmp, "harness.cpp"), os.path.join(tmp, "harness")
     open(src, "w").write(HARNESS)
-    subprocess.run(["c++", "-std=c++11", "-O1", "-Wall", "-Werror", "-I", os.path.join(HERE, "..", "firmware", "src"),
+    subprocess.run(["c++", "-std=c++11", "-O1", "-Wall", "-Werror", "-I", os.path.join(HERE, "..", "firmware", "src", "boards", "tglass"),
                     src, "-o", exe], check=True)
     return exe
 
