@@ -15,8 +15,8 @@ screen, the captions on the serial port. See [A bare ESP32-S3 board](#a-bare-esp
   and a microphone (below).
 - [PlatformIO](https://platformio.org/install/cli) (`pio` on your path).
 - A Verbi API key. One command, no email, no card:
-  `curl -s -XPOST https://verbi.services/v1/signup`
-  The answer is JSON; the key is its `api_key` (`vb_sk_…`). It is shown this once and cannot be
+  `curl -s -XPOST "https://verbi.services/v1/signup?s=glass-repo"`
+  (`s=glass-repo` only tells Verbi that the key was made from this page.) The answer is JSON; the key is its `api_key` (`vb_sk_…`). It is shown this once and cannot be
   recovered, so save it. See [The Verbi key](#the-verbi-key) for what it allows.
 - Optional, for caption translation: an [OpenRouter](https://openrouter.ai) key with some credit on it
   (the model, `deepseek/deepseek-v4.1-flash`, is a paid one). Without the key the build still works and
