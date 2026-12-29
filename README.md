@@ -6,6 +6,9 @@ A prototype of glasses that translate what the wearer hears, in real time. Built
 The glasses stream their microphone to Verbi over Wi-Fi and show the words on the prism a moment later:
 translated into English, Russian or French, or just as they were spoken.
 
+A video of the glasses at work is in
+[this post on r/esp32](https://www.reddit.com/r/esp32/comments/1ys18bq/livetranslation_with_an_esp32_powered_prism/).
+
 The same firmware has a second build for a bare ESP32-S3 board with a microphone wired to it: no glasses, no
 screen, the captions on the serial port. See [A bare ESP32-S3 board](#a-bare-esp32-s3-board-with-a-microphone).
 
@@ -16,8 +19,8 @@ screen, the captions on the serial port. See [A bare ESP32-S3 board](#a-bare-esp
 - [PlatformIO](https://platformio.org/install/cli) (`pio` on your path).
 - A Verbi API key. One command, no email, no card:
   `curl -s -XPOST "https://verbi.services/v1/signup?s=glass-repo"`
-  (`s=glass-repo` only tells Verbi that the key was made from this page.) The answer is JSON; the key is its `api_key` (`vb_sk_…`). It is shown this once and cannot be
-  recovered, so save it. See [The Verbi key](#the-verbi-key) for what it allows.
+  (`s=glass-repo` only tells Verbi that the key was made from this page.) The answer is JSON; the key is
+  its `api_key` (`vb_sk_…`). It is shown this once and cannot be recovered, so save it. See [The Verbi key](#the-verbi-key) for what it allows.
 - Optional, for caption translation: an [OpenRouter](https://openrouter.ai) key with some credit on it
   (the model, `deepseek/deepseek-v4.1-flash`, is a paid one). Without the key the build still works and
   shows the captions as heard.
